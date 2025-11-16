@@ -1,0 +1,23 @@
+# Core ML/RL
+torch>=2.0.0
+gymnasium>=0.29.0
+stable-baselines3[extra]>=2.0.0
+ray[rllib]>=2.8.0
+
+# Webots integration
+numpy>=1.24.0
+opencv-python>=4.8.0
+pillow>=10.0.0
+
+# Visualization & Monitoring
+tensorboard>=2.14.0
+wandb>=0.15.0
+matplotlib>=3.7.0
+plotly>=5.17.0
+dash>=2.14.0
+
+# Utilities
+pyyaml>=6.0
+tqdm>=4.66.0
+scipy>=1.11.0
+

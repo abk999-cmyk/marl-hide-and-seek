@@ -1,0 +1,151 @@
+# Environment Configuration for Hide and Seek RL
+
+arena:
+  size: [24, 15, 4]  # [width, height, max_height] in meters
+  layouts: [1, 2, 3]  # Available layout IDs
+  current_layout: 1  # Default layout to use
+  num_movable_boxes: 6
+  num_ramps: 3
+  wall_height: 4.0
+  floor_tile_size: 1.0
+
+agents:
+  team_size: 2  # Start with 2v2
+  max_team_size: 5  # Can scale up to 5v5
+  hider_spawn_zone: [-11, -7, 1, 3]  # [x_min, x_max, z_min, z_max]
+  seeker_spawn_zone: [7, 11, 1, 3]
+  perception_range: 6.0  # Meters - agents can only see within this range
+  max_velocity: 1.5  # m/s
+  max_angular_velocity: 3.0  # rad/s
+  drone_mass: 0.5  # kg
+  drone_size: [0.3, 0.3, 0.1]  # [length, width, height] in meters
+
+game_rules:
+  prep_time: 45  # Seconds for hiders to prepare (arrange objects)
+  seek_time: 240  # Seconds for seekers to find hiders
+  catch_distance: 1.0  # Meters - distance to catch a hider
+  lock_cooldown: 5.0  # Seconds between object lock/unlock actions
+  min_spawn_distance: 2.0  # Minimum distance between spawned agents
+  episode_timeout: 300  # Maximum episode length in seconds
+  freeze_seekers_during_prep: true  # Seekers can't move during prep phase
+
+physics:
+  timestep: 0.016  # 16ms per step (~ 60 Hz)
+  gravity: 0  # Zero gravity for drone simulation
+  air_drag: 0.1
+  collision_damping: 0.5
+
+observations:
+  type: "simplified"  # Options: "simplified", "vision", "hybrid"
+  vision_resolution: [64, 64]  # Width, height for camera observations
+  vision_fov: 80  # Field of view in degrees
+  distance_sensors: 8  # Number of distance sensor rays
+  distance_sensor_range: 5.0  # Meters
+  frame_stack: 1  # Number of frames to stack for temporal context (1=disabled for stability)
+  normalize: true  # Normalize observations to [-1, 1]
+
+rendering:
+  enabled: true  # Enable Webots visualization
+  fps: 60
+  camera_follow: true  # Camera follows action
+  show_debug_overlay: true  # Show agent IDs, phase indicators, etc.
+  record_video: false  # Record episodes to video
+  video_fps: 30
+
+rewards:
+  # HIDER ROLE: Focus on survival, evasion, and finding hiding spots
+  hider:
+    survive_full_episode: 50.0  # Reward for surviving
+    per_timestep_hidden: 0.1  # Doubled: strong survival incentive
+    caught_penalty: -50.0  # Strong penalty for getting caught
+    distance_from_seeker_bonus: 0.3  # Tripled: stay far from seekers
+    escape_bonus: 0.3  # NEW: reward for increasing distance
+    speed_bonus: 0.08  # Quadrupled: stay mobile
+    exploration_bonus: 0.15  # Tripled: find hiding spots
+    idle_penalty: -0.02  # Reduced: mild penalty
+    revisit_penalty_scale: 0.01  # Reduced: allow tactical repositioning
+    use_object_as_cover: 10.0  # Encourage cover usage
+    behind_cover_bonus: 0.1  # Reward using cover
+    collision_penalty: -0.5  # Collision penalty
+    out_of_bounds: -10.0  # Penalty for leaving arena
+    
+  # SEEKER ROLE: Focus on active searching, chasing, and catching
+  seeker:
+    catch_hider: 100.0  # Huge reward for catching
+    catch_all_hiders: 200.0  # Massive reward for winning
+    base_activity_reward: 0.1  # NEW: always rewarded for being active
+    speed_bonus: 0.15  # 7.5x stronger: move aggressively
+    exploration_bonus: 0.2  # 4x stronger: search systematically
+    proximity_bonus: 0.3  # Tripled: reward being close
+    distance_reduction_reward: 0.5  # 2.5x stronger: close in fast
+    idle_penalty: -0.02  # Reduced: mild penalty
+    revisit_penalty_scale: 0.01  # Reduced: allow patrolling
+    revisit_tolerance: 3  # NEW: no penalty for first 3 visits
+    collision_penalty: -0.5  # Collision penalty
+    out_of_bounds: -10.0  # Penalty for leaving arena
+    
+  shared:
+    curiosity_bonus_scale: 0.1  # 10x increase for exploration
+    out_of_bounds_penalty: -10.0
+
+curriculum:
+  enabled: true
+  current_stage: 1
+  auto_advance: true
+  advance_threshold: 0.65  # Win rate to advance to next stage
+  evaluation_episodes: 100  # Episodes to evaluate before advancing
+  
+  stages:
+    1:
+      name: "Basic Chase"
+      description: "Open arena, no objects, learn basic chasing/hiding"
+      arena_layout: 1
+      movable_objects: false
+      team_size: 2
+      seek_time: 120
+      
+    2:
+      name: "Static Obstacles"
+      description: "Add walls and fixed obstacles"
+      arena_layout: 1
+      movable_objects: false
+      team_size: 2
+      seek_time: 180
+      
+    3:
+      name: "Tool Use"
+      description: "Introduce movable objects"
+      arena_layout: 1
+      movable_objects: true
+      team_size: 2
+      seek_time: 240
+      
+    4:
+      name: "Complex Environments"
+      description: "Multiple arena layouts with varying complexity"
+      arena_layout: [1, 2, 3]  # Randomly select
+      movable_objects: true
+      team_size: 2
+      seek_time: 240
+      
+    5:
+      name: "Large Teams"
+      description: "Scale to larger teams"
+      arena_layout: [1, 2, 3]
+      movable_objects: true
+      team_size: [3, 4, 5]  # Randomly select
+      seek_time: 300
+
+parallel:
+  num_envs: 8  # Number of parallel Webots instances
+  use_subprocess: true  # Run each env in separate process
+  timeout: 300  # Seconds before killing stuck environment
+
+debug:
+  verbose: false
+  log_observations: false
+  log_actions: false
+  log_rewards: true
+  save_trajectories: false
+  trajectory_save_dir: "logs/trajectories"
+

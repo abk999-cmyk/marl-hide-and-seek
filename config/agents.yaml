@@ -1,0 +1,250 @@
+# Agent Configuration for Hide and Seek RL
+
+# Hider Agent Configuration
+hider:
+  name: "hider_agent"
+  team: "hider"
+  color: [0, 0, 1]  # Blue (RGB)
+  
+  # Observation space
+  observations:
+    # Self state
+    self_position: true  # [x, y, z]
+    self_velocity: true  # [vx, vy, vz]
+    self_orientation: true  # [roll, pitch, yaw]
+    
+    # Team members
+    teammate_positions: true  # Relative positions
+    teammate_velocities: false
+    max_visible_teammates: 4
+    
+    # Opponents
+    opponent_positions: true  # Only visible ones
+    opponent_velocities: false
+    max_visible_opponents: 5
+    
+    # Objects
+    object_positions: true  # Movable boxes and ramps
+    object_states: true  # locked/unlocked
+    max_visible_objects: 10
+    
+    # Sensors
+    distance_sensors: true  # 8 ray sensors
+    vision_camera: false  # Camera image (high-dim)
+    
+    # Game state
+    phase_indicator: true  # prep vs seek phase
+    time_remaining: true
+    objects_grabbed: true  # Which object agent is holding
+    
+  # Action space
+  actions:
+    # Movement (continuous)
+    velocity_control:
+      enabled: true
+      dimensions: 3  # [vx, vy, vz]
+      range: [-1.5, 1.5]  # m/s
+      
+    # Object interaction (discrete)
+    object_interaction:
+      enabled: true
+      actions: ["grab", "release", "lock", "unlock"]
+      
+  # Behavior
+  behavior:
+    start_phase: "prep"  # Hiders start in prep phase
+    can_move_during_prep: true
+    can_interact_objects: true
+    visible_to_seekers: true
+    
+  # Strategy hints (for debugging/analysis)
+  strategy_tags:
+    - "hide_behind_objects"
+    - "use_elevation"
+    - "spread_out"
+    - "lock_barriers"
+
+# Seeker Agent Configuration
+seeker:
+  name: "seeker_agent"
+  team: "seeker"
+  color: [1, 0, 0]  # Red (RGB)
+  
+  # Observation space
+  observations:
+    # Self state
+    self_position: true
+    self_velocity: true
+    self_orientation: true
+    
+    # Team members
+    teammate_positions: true
+    teammate_velocities: false
+    max_visible_teammates: 4
+    
+    # Opponents (hiders)
+    opponent_positions: true  # Only visible hiders
+    opponent_velocities: false
+    max_visible_opponents: 5
+    
+    # Objects
+    object_positions: true
+    object_states: true
+    max_visible_objects: 10
+    
+    # Sensors
+    distance_sensors: true
+    vision_camera: false
+    
+    # Game state
+    phase_indicator: true
+    time_remaining: true
+    objects_grabbed: false  # Seekers can't grab objects
+    num_hiders_caught: true
+    
+  # Action space
+  actions:
+    # Movement (continuous)
+    velocity_control:
+      enabled: true
+      dimensions: 3
+      range: [-1.5, 1.5]
+      
+    # Object interaction (disabled for seekers in basic mode)
+    object_interaction:
+      enabled: false
+      actions: []
+      
+  # Behavior
+  behavior:
+    start_phase: "frozen"  # Frozen during prep phase
+    can_move_during_prep: false
+    can_interact_objects: false
+    visible_to_hiders: true
+    catch_on_contact: true
+    
+  # Strategy hints
+  strategy_tags:
+    - "search_methodically"
+    - "corner_hiders"
+    - "coordinate_with_team"
+    - "check_behind_objects"
+
+# Observation Processing
+observation_processing:
+  # Normalization
+  normalize:
+    positions: true
+    position_scale: [12, 7.5, 4]  # Half of arena size for [-1, 1] normalization
+    velocities: true
+    velocity_scale: 1.5  # Max velocity
+    distances: true
+    distance_scale: 6.0  # Perception range
+    
+  # Feature engineering
+  relative_coordinates: true  # Use relative positions instead of absolute
+  polar_coordinates: false  # Convert to polar (r, theta, phi)
+  
+  # Masking
+  mask_invisible: true  # Mask agents/objects outside perception range
+  mask_value: 0.0  # Value to use for masked observations
+  
+  # Stacking
+  frame_stack: 4
+  stack_axis: 0  # Axis along which to stack frames
+
+# Action Processing
+action_processing:
+  # Velocity control
+  velocity:
+    clip: true
+    clip_range: [-1.5, 1.5]
+    smooth: true  # Smooth actions over time
+    smoothing_factor: 0.8
+    add_noise: false  # Add exploration noise
+    noise_std: 0.1
+    
+  # Interaction
+  interaction:
+    cooldown: 1.0  # Seconds between interactions
+    range_check: true  # Check if object is in range
+    interaction_range: 1.5  # Meters
+    
+# Reward Shaping (per agent type)
+reward_shaping:
+  hider:
+    # Sparse rewards
+    survive_episode: 10.0
+    caught: -10.0
+    
+    # Dense rewards
+    timestep_survived: 0.01
+    distance_from_seeker: 0.005  # Reward for maintaining distance
+    behind_cover: 0.02  # Bonus for being behind objects
+    
+    # Object interaction
+    move_object: 1.0
+    lock_object: 2.0
+    
+    # Penalties
+    collision: -1.0
+    out_of_bounds: -5.0
+    idle_penalty: -0.001
+    
+  seeker:
+    # Sparse rewards
+    catch_hider: 10.0
+    catch_all: 50.0
+    
+    # Dense rewards
+    approach_hider: 0.01  # Reward for reducing distance
+    spot_hider: 2.0  # Bonus for finding hidden hider
+    
+    # Penalties
+    collision: -1.0
+    out_of_bounds: -5.0
+    idle_penalty: -0.001
+    time_penalty: -0.01  # Penalty per timestep (encourage efficiency)
+
+# Communication (advanced multi-agent feature)
+communication:
+  enabled: false
+  type: "learned"  # Options: "learned", "scripted", "none"
+  message_size: 8
+  communication_range: 10.0  # Infinite within team
+  bandwidth: 1  # Messages per timestep
+  
+# Agent-specific network architectures (overrides global config)
+network_overrides:
+  hider:
+    # Hiders might need larger networks for complex hiding strategies
+    shared_encoder:
+      hidden_dims: [256, 256, 128]
+    use_lstm: true
+    lstm_hidden_size: 128
+    
+  seeker:
+    # Seekers might benefit from attention mechanism for tracking multiple hiders
+    shared_encoder:
+      hidden_dims: [256, 256, 128]
+    use_lstm: true
+    lstm_hidden_size: 128
+
+# Agent population (for diversity)
+population:
+  enabled: false  # Population-based training
+  population_size: 4
+  mutation_rate: 0.1
+  crossover_rate: 0.2
+  selection_method: "tournament"  # Options: "tournament", "roulette", "rank"
+
+# Agent scripted behaviors (for testing/baseline)
+scripted_behaviors:
+  hider_baseline:
+    enabled: false
+    strategy: "random_hide"  # Options: "random_hide", "nearest_cover", "run_away"
+    
+  seeker_baseline:
+    enabled: false
+    strategy: "random_search"  # Options: "random_search", "systematic_sweep", "nearest_hider"
+

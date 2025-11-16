@@ -1,0 +1,226 @@
+# Training Configuration for Hide and Seek RL
+
+algorithm: "PPO"  # Proximal Policy Optimization
+framework: "stable-baselines3"  # Options: "stable-baselines3", "rllib", "custom"
+
+# PPO Hyperparameters
+ppo:
+  learning_rate: 3.0e-4
+  learning_rate_schedule: "linear"  # Options: "constant", "linear", "exponential"
+  lr_min: 1.0e-5  # Minimum learning rate for annealing
+  
+  batch_size: 4096  # Total timesteps per training update
+  n_epochs: 10  # Number of epochs per update
+  n_steps: 2048  # Steps per environment before update
+  
+  gamma: 0.99  # Discount factor
+  gae_lambda: 0.95  # GAE lambda for advantage estimation
+  
+  clip_range: 0.2  # PPO clipping parameter
+  clip_range_vf: null  # Value function clipping (null = same as clip_range)
+  
+  entropy_coef: 0.01  # Entropy bonus coefficient
+  value_coef: 0.5  # Value function loss coefficient
+  max_grad_norm: 0.5  # Gradient clipping
+  
+  normalize_advantage: true
+  use_sde: false  # State-dependent exploration
+  sde_sample_freq: -1  # Frequency of sampling new noise matrix
+
+# Network Architecture
+network:
+  # Shared encoder
+  shared_encoder:
+    type: "mlp"  # Options: "mlp", "cnn", "lstm", "attention"
+    hidden_dims: [256, 256, 128]
+    activation: "relu"  # Options: "relu", "tanh", "elu", "selu"
+    layer_norm: true
+    dropout: 0.0
+  
+  # LSTM for temporal dependencies (optional)
+  use_lstm: true
+  lstm_hidden_size: 128
+  lstm_num_layers: 1
+  
+  # Policy head
+  policy_head:
+    hidden_dims: [128, 64]
+    activation: "tanh"
+    init_std: 0.5  # Initial std for Gaussian policy
+    log_std_init: -0.5
+    learn_std: true  # Learn separate std for each action dimension
+  
+  # Value head
+  value_head:
+    hidden_dims: [128, 64]
+    activation: "relu"
+  
+  # Interaction head (discrete actions for object manipulation)
+  interaction_head:
+    hidden_dims: [64, 32]
+    activation: "relu"
+    num_actions: 4  # [grab, release, lock, unlock]
+
+# Training Configuration
+training:
+  total_timesteps: 50000000  # 50M total timesteps
+  parallel_envs: 8  # Number of parallel environments
+  
+  eval_frequency: 100000  # Evaluate every N timesteps
+  eval_episodes: 50  # Number of episodes for evaluation
+  
+  checkpoint_frequency: 500000  # Save checkpoint every N timesteps
+  checkpoint_dir: "models/checkpoints"
+  keep_checkpoints: 5  # Keep last N checkpoints
+  
+  save_best: true  # Save best model based on eval performance
+  best_model_path: "models/best_model.zip"
+  
+  log_frequency: 1000  # Log metrics every N timesteps
+  verbose: 1  # 0: no output, 1: info, 2: debug
+
+# Multi-Agent Configuration
+multi_agent:
+  enabled: true
+  coordination_type: "ctde"  # Centralized Training, Decentralized Execution
+  
+  # Separate policies for each team
+  separate_policies: true  # Hiders and seekers have different policies
+  share_within_team: true  # Agents within same team share policy parameters
+  
+  # Self-play configuration
+  self_play:
+    enabled: true
+    policy_pool_size: 10  # Keep last N opponent policies
+    update_frequency: 1000000  # Update opponent pool every N timesteps
+    sampling_strategy: "recent"  # Options: "recent", "uniform", "prioritized"
+    
+  # Opponent modeling (optional advanced feature)
+  opponent_modeling:
+    enabled: false
+    hidden_dims: [128, 64]
+
+# Curriculum Learning
+curriculum:
+  enabled: true
+  auto_progress: true  # Automatically advance through curriculum stages
+  
+  # Stage progression criteria
+  progression:
+    metric: "hider_win_rate"  # Metric to evaluate for progression
+    threshold: 0.65  # Threshold to advance to next stage
+    min_episodes: 100  # Minimum episodes before checking progression
+    smoothing_window: 50  # Smooth metric over N episodes
+  
+  # Manual stage override (set to specific stage, -1 for auto)
+  manual_stage: -1
+
+# Experience Replay (optional)
+replay_buffer:
+  enabled: false  # PPO typically doesn't use replay buffer
+  buffer_size: 100000
+  prioritized: false
+  alpha: 0.6
+  beta: 0.4
+
+# Exploration
+exploration:
+  # Action noise
+  action_noise:
+    type: "normal"  # Options: "normal", "ornstein_uhlenbeck", "none"
+    std: 0.1
+    clip: 0.3
+  
+  # Intrinsic motivation / curiosity
+  intrinsic_reward:
+    enabled: true
+    type: "rnd"  # Random Network Distillation
+    scale: 0.001
+    network_dims: [128, 64]
+    learning_rate: 1.0e-4
+
+# Optimizer
+optimizer:
+  type: "adam"  # Options: "adam", "adamw", "sgd", "rmsprop"
+  eps: 1.0e-5
+  weight_decay: 0.0
+  amsgrad: false
+
+# Monitoring and Logging
+monitoring:
+  # TensorBoard
+  tensorboard:
+    enabled: true
+    log_dir: "logs/tensorboard"
+    log_graph: false
+    
+  # Weights & Biases
+  wandb:
+    enabled: true
+    project: "hide-seek-rl"
+    entity: null  # Your wandb username (null = default)
+    name: null  # Run name (null = auto-generated)
+    group: "ppo-baseline"
+    tags: ["ppo", "multi-agent", "hide-seek"]
+    notes: "Hide and seek multi-agent RL training"
+    save_code: true
+    
+  # File logging
+  file_logging:
+    enabled: true
+    log_dir: "logs/training"
+    level: "INFO"  # DEBUG, INFO, WARNING, ERROR
+    
+  # Metrics to track
+  metrics:
+    - "episode_reward"
+    - "episode_length"
+    - "hider_win_rate"
+    - "seeker_win_rate"
+    - "avg_catch_time"
+    - "object_interaction_rate"
+    - "exploration_entropy"
+    - "policy_loss"
+    - "value_loss"
+    - "explained_variance"
+    - "fps"
+    - "total_timesteps"
+
+# Performance Optimization
+performance:
+  # Device
+  device: "auto"  # Options: "auto", "cuda", "cpu", "mps"
+  
+  # Mixed precision training
+  mixed_precision: false
+  
+  # Gradient accumulation
+  gradient_accumulation_steps: 1
+  
+  # Number of workers for data loading
+  num_workers: 4
+  
+  # Compilation (PyTorch 2.0+)
+  compile_model: false
+  compile_mode: "default"  # Options: "default", "reduce-overhead", "max-autotune"
+
+# Reproducibility
+seed: 42
+deterministic: false  # True for full reproducibility (slower)
+
+# Debugging
+debug:
+  check_gradient_norms: false
+  check_network_updates: false
+  profile_training: false
+  detect_anomaly: false  # PyTorch anomaly detection (very slow)
+  
+# Early stopping
+early_stopping:
+  enabled: false
+  patience: 10  # Stop if no improvement for N evaluations
+  min_delta: 0.01  # Minimum improvement to be considered
+
+# Model save format
+save_format: "zip"  # Options: "zip", "pt", "pkl"
+

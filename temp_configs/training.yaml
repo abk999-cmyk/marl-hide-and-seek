@@ -1,0 +1,165 @@
+algorithm: PPO
+curriculum:
+  auto_progress: true
+  enabled: true
+  manual_stage: -1
+  progression:
+    metric: hider_win_rate
+    min_episodes: 100
+    smoothing_window: 50
+    threshold: 0.65
+debug:
+  check_gradient_norms: false
+  check_network_updates: false
+  detect_anomaly: false
+  profile_training: false
+deterministic: false
+early_stopping:
+  enabled: false
+  min_delta: 0.01
+  patience: 10
+exploration:
+  action_noise:
+    clip: 0.3
+    std: 0.1
+    type: normal
+  intrinsic_reward:
+    enabled: true
+    learning_rate: 0.0001
+    network_dims:
+    - 128
+    - 64
+    scale: 0.001
+    type: rnd
+framework: stable-baselines3
+monitoring:
+  file_logging:
+    enabled: true
+    level: INFO
+    log_dir: logs/training
+  metrics:
+  - episode_reward
+  - episode_length
+  - hider_win_rate
+  - seeker_win_rate
+  - avg_catch_time
+  - object_interaction_rate
+  - exploration_entropy
+  - policy_loss
+  - value_loss
+  - explained_variance
+  - fps
+  - total_timesteps
+  tensorboard:
+    enabled: true
+    log_dir: logs/tensorboard
+    log_graph: false
+  wandb:
+    enabled: true
+    entity: null
+    group: ppo-baseline
+    name: null
+    notes: Hide and seek multi-agent RL training
+    project: hide-seek-rl
+    save_code: true
+    tags:
+    - ppo
+    - multi-agent
+    - hide-seek
+multi_agent:
+  coordination_type: ctde
+  enabled: true
+  opponent_modeling:
+    enabled: false
+    hidden_dims:
+    - 128
+    - 64
+  self_play:
+    enabled: true
+    policy_pool_size: 10
+    sampling_strategy: recent
+    update_frequency: 1000000
+  separate_policies: true
+  share_within_team: true
+network:
+  interaction_head:
+    activation: relu
+    hidden_dims:
+    - 64
+    - 32
+    num_actions: 4
+  lstm_hidden_size: 128
+  lstm_num_layers: 1
+  policy_head:
+    activation: tanh
+    hidden_dims:
+    - 128
+    - 64
+    init_std: 0.5
+    learn_std: true
+    log_std_init: -0.5
+  shared_encoder:
+    activation: relu
+    dropout: 0.0
+    hidden_dims:
+    - 256
+    - 256
+    - 128
+    layer_norm: true
+    type: mlp
+  use_lstm: true
+  value_head:
+    activation: relu
+    hidden_dims:
+    - 128
+    - 64
+optimizer:
+  amsgrad: false
+  eps: 1.0e-05
+  type: adam
+  weight_decay: 0.0
+performance:
+  compile_mode: default
+  compile_model: false
+  device: auto
+  gradient_accumulation_steps: 1
+  mixed_precision: false
+  num_workers: 4
+ppo:
+  batch_size: 4096
+  clip_range: 0.2
+  clip_range_vf: null
+  entropy_coef: 0.01
+  gae_lambda: 0.95
+  gamma: 0.99
+  learning_rate: 0.0003
+  learning_rate_schedule: linear
+  lr_min: 1.0e-05
+  max_grad_norm: 0.5
+  n_epochs: 10
+  n_steps: 2048
+  normalize_advantage: true
+  sde_sample_freq: -1
+  use_sde: false
+  value_coef: 0.5
+replay_buffer:
+  alpha: 0.6
+  beta: 0.4
+  buffer_size: 100000
+  enabled: false
+  prioritized: false
+save_format: zip
+seed: 42
+training:
+  best_model_path: models/best_model.zip
+  checkpoint_dir: models/checkpoints
+  checkpoint_frequency: 500000
+  eval_episodes: 50
+  eval_frequency: 100000
+  keep_checkpoints: 5
+  log_frequency: 1000
+  num_episodes: 100
+  parallel_envs: 8
+  save_best: true
+  total_timesteps: 50000000
+  verbose: 1
